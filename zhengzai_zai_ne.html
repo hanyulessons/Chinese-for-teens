@@ -262,7 +262,7 @@ body.nopy .vx .vpy{display:none}.vx.noru .vru{display:none}
 .vnav{display:flex;align-items:center;gap:12px;margin-top:14px}.vct{flex:1;text-align:center;color:var(--mute);font-weight:700}
 @media(max-width:600px){.vmomtop{flex-direction:column}.vmomimg{width:100%}}
 </style>
-</head>
+<style>.swx{text-align:center}.swx-c{background:#fffdf8;color:#3b3340;border-radius:18px;padding:16px;margin:10px auto;max-width:560px;box-shadow:0 3px 14px #0002}.swx-sw{max-width:340px;padding:30px 14px;touch-action:none;user-select:none;cursor:grab}.swx img{max-width:100%;max-height:28vh;border-radius:14px}.swx-z{font-size:40px;line-height:1.25}.swx-p{font-size:21px;color:#9a5b3c}.swx-bl{filter:blur(7px);cursor:pointer}.swx-b{font:inherit;font-size:18px;margin:5px;padding:9px 17px;border:1px solid #d9b98c;border-radius:14px;background:#fff;color:#3b3340;cursor:pointer}.swx-hzb{font-size:26px}.swx-b.swx-main{background:#e8590c;border-color:#e8590c;color:#fff;font-weight:700}.swx-b.on{background:#ffe3a3}.swx-b.no{background:#ffc9c0}.swx-b:disabled{opacity:.3}.swx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.swx-two .swx-b{display:block;width:95%}.swx-hz{display:inline-block;background:#fff;border:1px dashed #cbbd9c;border-radius:10px;margin:3px;touch-action:none}</style></head>
 <body>
 <header class="top">
   <div class="brand">汉语 · урок</div>
@@ -524,7 +524,61 @@ function cardSlide(w, wd, i){
   }
   draw();
 }
-WORDS.forEach((wd,i)=>slide({title:'Слово '+(i+1)+': '+wd.zh, section:'Новые слова', render(w){ cardSlide(w,wd,i); }}));
+/* === новые слова: свайп-отбор и отработка отмеченных === */
+function SWX(W,o){
+  const st={study:[],at:0};
+  const el=(t,c,h,p)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;p&&p.appendChild(e);return e};
+  const btn=(h,f,p,c)=>{const b=el('button','swx-b '+(c||''),h,p);b.type='button';b.onclick=e=>{e.stopPropagation();f(b)};return b};
+  const zh=(w,p)=>{el('div','swx-z',w.z,p);el('div','swx-p py p',w.p,p)};
+  const blur=(t,p)=>{const s=el('div','swx-bl',t,p);s.onclick=e=>{e.stopPropagation();s.classList.toggle('swx-bl')};return s};
+  const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const root=h=>el('div','swx',null,h);
+  const done=(box,t)=>{box.innerHTML='';el('h3','',t||'✓ Все отмеченные слова пройдены!',box);btn('Дальше ▶',o.next,box,'swx-main')};
+  const need=(box,f)=>{st.study.length?f(st.study.slice()):el('p','','Сначала отметь на карточках слова, которые хочешь изучить (свайп вправо).',box)};
+  function swipe(host){const box=root(host);(function show(){box.innerHTML='';const w=W[st.at];
+    if(!w){el('h3','',`Знаю: ${W.length-st.study.length}. Изучить: ${st.study.length}`,box);
+      btn('Пройти заново',()=>{st.at=0;st.study=[];show()},box);btn(st.study.length?'Учить ▶':'Дальше ▶',o.next,box,'swx-main');return}
+    el('small','',`${st.at+1} / ${W.length} · ← знаю · изучить →`,box);
+    const c=el('div','swx-c swx-sw',null,box);
+    if(w.img)el('img','',null,c).src=w.img;
+    zh(w,c);blur(w.r,c);btn('🔊',()=>o.say(w),c);
+    let used=false;const act=k=>{if(used)return;used=true;if(k)st.study.push(w);c.style.transition='.25s';c.style.transform=`translateX(${k?120:-120}%) rotate(${k?12:-12}deg)`;c.style.opacity=0;setTimeout(()=>{st.at++;show()},250)};
+    let x0=null,dx=0;
+    c.ontouchstart=c.ontouchend=e=>e.stopPropagation();
+    c.onpointerdown=e=>{if(e.target.closest('button,.swx-bl,img'))return;x0=e.clientX;dx=0;c.setPointerCapture(e.pointerId)};
+    c.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/20}deg)`;c.style.background=dx>40?'#fff0c9':dx<-40?'#e3f4dd':''};
+    c.onpointerup=c.onpointercancel=()=>{if(x0==null)return;x0=null;if(Math.abs(dx)>80)act(dx>0);else{c.style.transform='';c.style.background=''}};
+    const row=el('div','',null,box);btn('← Знаю',()=>act(false),row);btn('Изучить →',()=>act(true),row,'swx-main')})()}
+  function one(host,draw,shuffle){const box=root(host);need(box,l=>{if(shuffle)l=mix(l);let i=0;(function go(){box.innerHTML='';el('small','',`${i+1} / ${l.length}`,box);draw(el('div','swx-c',null,box),l[i]);
+    if(i)btn('◀ Назад',()=>{i--;go()},box);btn(i<l.length-1?'Следующее слово ▶':'Готово ✓',()=>{if(++i<l.length)go();else done(box)},box,'swx-main')})()})}
+  function write(d,w){el('div','swx-p py p',w.p,d);el('div','',w.r,d);const r=el('div','',null,d);
+    const hs=[...w.z].filter(ch=>/[\u3400-\u9fff]/.test(ch)).map(ch=>{const s=el('span','swx-hz',null,r);return HanziWriter.create(s,ch,{width:130,height:130,padding:5,drawingWidth:18,showHintAfterMisses:1,highlightOnComplete:true,charDataLoader:(c,ok,bad)=>{const x=o.data(c);x?ok(x):bad&&bad()}})});
+    btn('Показать черты',async()=>{for(const h of hs){h.cancelQuiz();await h.animateCharacter()}},d);
+    btn('Пишу сам(а)',()=>{let k=0;const n=()=>{if(k<hs.length)hs[k++].quiz({onComplete:n});else o.written&&o.written(w)};hs.forEach(h=>h.cancelQuiz());n()},d);
+    btn('🔊',()=>o.say(w),d)}
+  function match(host,key){const box=root(host);need(box,l=>{l=mix(l);let at=0;(function go(){box.innerHTML='';const part=l.slice(at,at+6);el('small','',`${at+1}–${at+part.length} из ${l.length}`,box);
+    const two=el('div','swx-two',null,box),a=el('div','',null,two),b=el('div','',null,two);let sel,left=part.length;
+    mix(part).forEach(w=>btn(w.z,x=>{sel&&sel.x.classList.remove('on');sel={w,x};x.classList.add('on');o.say(w)},a,'swx-hzb'));
+    mix(part).forEach(w=>btn(w[key],x=>{if(!sel)return;if(sel.w[key]===w[key]){x.disabled=sel.x.disabled=true;sel=null;if(!--left){at+=6;at<l.length?btn('Дальше ▶',go,box,'swx-main'):done(box)}}else{x.classList.add('no');setTimeout(()=>x.classList.remove('no'),500)}},b,key==='p'?'py p':''))})()})}
+  function listen(d,w){btn('🔊 Послушать',()=>o.say(w),d,'swx-main');const r=el('h3','',null,d),row=el('div','',null,d);
+    mix([w,...mix(W.filter(x=>x.z!==w.z&&x.p!==w.p)).slice(0,3)]).forEach(x=>btn(x.z,()=>r.textContent=x.z===w.z?`✓ ${w.p}: ${w.r}`:'✗ Послушай ещё раз',row,'swx-hzb'))}
+  function recall(d,w){el('h3','',w.r,d);el('p','','Вспомни иероглиф и напиши или скажи его, потом открой.',d);const a=el('div','swx-bl',null,d);zh(w,a);a.onclick=()=>a.classList.remove('swx-bl');btn('🔊 Проверить на слух',()=>o.say(w),d)}
+  return [['Новые слова: знаю или учу',swipe],['Учу: прописи',h=>one(h,write)],['Учу: иероглиф и перевод',h=>match(h,'r')],['Учу: иероглиф и пиньинь',h=>match(h,'p')],
+    ['Учу: слушай и выбирай',h=>one(h,listen,1)],['Учу: вспомни иероглиф',h=>one(h,recall,1)]].map(([title,render])=>({title,render}));
+}
+/* === видео само встаёт на паузу после вопроса === */
+function SWXstop(v,cues,L){
+  const stops=cues.map((c,i)=>({l:L[c[2]],t:Math.min(c[1]+.25,cues[i+1]?cues[i+1][0]-.05:c[1]+.25)})).filter(x=>x.l&&/[？?]$/.test(x.l[0])&&x.l[0]!=="喂？");
+  if(!stops.length)return;
+  let prev=0,pane=null,raf=0;const hide=()=>{pane&&pane.remove();pane=null};
+  const tick=()=>{if(v.paused)return;const now=v.currentTime,s=stops.find(s=>prev<s.t&&now>=s.t&&now-prev<1);prev=now;
+    if(s){v.pause();hide();pane=document.createElement('div');pane.className='swx swx-c';pane.innerHTML=`<div class="swx-z">${s.l[0]}</div><div>⏸ Ответь вслух на вопрос</div>`;
+      const b=document.createElement('button');b.type='button';b.className='swx-b swx-main';b.textContent='Я ответил(а)';b.onclick=()=>{hide();v.play()};pane.appendChild(b);v.after(pane);return}
+    raf=requestAnimationFrame(tick)};
+  v.addEventListener('play',()=>{hide();prev=v.currentTime;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)});
+  v.addEventListener('seeking',()=>{prev=v.currentTime;hide()});
+}
+SWX(WORDS.map(w=>({z:w.zh,p:w.py,r:w.ru,id:w.id})),{say:w=>say(w.z),data:c=>DATA[c],written:w=>{S.written[w.id]=true},next:()=>go(cur+1)}).forEach(p=>slide({title:p.title,section:'Новые слова',render:p.render}));
 
 /* ---- c_games.js ---- */
 /* ============ ИГРЫ СО СЛОВАМИ ============ */
@@ -572,11 +626,7 @@ function matchSlide(w, cfg){
   }
   round();
 }
-slide({title:'Сопоставь: иероглифы ↔ русский', section:'Игры со словами', render(w){
-  matchSlide(w,{key:'m1',title:'Игра 1. Найди пары: китайский ↔ русский',
-    lead:'Нажми на слово слева, потом на его перевод справа. Пара станет зелёной.',
-    L:wd=>zp(wd.zh,wd.py), R:wd=>wd.rs});
-}});
+
 
 /* --- мемори --- */
 slide({title:'Мемори', section:'Игры со словами', render(w){
@@ -648,11 +698,7 @@ slide({title:'Эмодзи-викторина', section:'Игры со слов�
 }});
 
 /* --- иероглифы ↔ пиньинь --- */
-slide({title:'Сопоставь: иероглифы ↔ пиньинь', section:'Игры со словами', render(w){
-  matchSlide(w,{key:'m2',title:'Игра 4. Найди пары: иероглифы ↔ пиньинь',
-    lead:'Здесь пиньинь виден всегда. Нажми на иероглифы слева, потом на их звучание справа.',
-    L:wd=>`<span class="hzbig">${wd.zh}</span>`, R:wd=>`<span class="pyt">${wd.py}</span>`});
-}});
+
 
 /* --- мини-словарик простых слов из примеров --- */
 const EXTRA = [
@@ -1035,21 +1081,20 @@ const hl=k=>{const w=WIN[k];return `left:${w[0]}%;top:${w[1]}%;width:${w[2]}%;he
 function fac(k){const f=mk('div','vfac');f.append(img('facade'));const h=mk('div','vhl');if(k!=null)h.style.cssText=hl(k);else h.style.display='none';f.append(h);return f}
 const badge=k=>k=='live'?mk('div','vbd live','● LIVE'):mk('div','vbd cal','每天 · обычно');
 function speak(box,s){
-  const bar=mk('div','vbar','<i></i>'),msg=mk('div','vmsg','🎤 Говори!'),ctl=mk('div','vctl'),out=mk('div','vout');
-  const go=mk('button','vb','Готово ▸'),rec=mk('button','vb vg','● Записать себя');ctl.append(rec,go);box.append(msg,bar,ctl,out);
-  let fin=false,ch=[];const i=bar.firstChild;i.style.transition=`width ${s.secs}s linear`;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>i.style.width='100%'));
-  const end=()=>{if(fin)return;fin=true;clearTimeout(tm);try{if(MR&&MR.state=='recording')MR.stop()}catch(e){}msg.remove();bar.remove();ctl.remove();
+  const msg=mk('div','vmsg','🎤 Говори!'),ctl=mk('div','vctl'),out=mk('div','vout');
+  const go=mk('button','vb','Я сказал(а), проверить'),rec=mk('button','vb vg','● Записать себя');ctl.append(rec,go);box.append(msg,ctl,out);
+  let fin=false,ch=[];
+  const end=()=>{if(fin)return;fin=true;try{if(MR&&MR.state=='recording')MR.stop()}catch(e){}msg.remove();ctl.remove();
     out.prepend(line(s.a,'ans'));(s.alt||[]).forEach(x=>out.append(line(x,'alt')));
     const rp=mk('button','vb','▶ Эталон'),re=mk('button','vb vg','↻ Ещё раз');rp.onclick=()=>play(s.a);re.onclick=()=>s.re?s.re():CUR.re();out.append(rp,re);if(!s.na)play(s.a);pulse()};
-  const tm=setTimeout(end,s.secs*1000);T.push(tm);go.onclick=end;
+  go.onclick=end;
   rec.onclick=async()=>{try{const st=await navigator.mediaDevices.getUserMedia({audio:true});MR=new MediaRecorder(st);
     MR.ondataavailable=e=>ch.push(e.data);MR.onstop=()=>{st.getTracks().forEach(t=>t.stop());const a=mk('audio');a.controls=true;a.src=URL.createObjectURL(new Blob(ch));out.append(mk('div','vlab','Твоя запись:'),a)};
-    MR.start();clearTimeout(tm);i.style.transition='none';rec.textContent='● идёт запись…';rec.disabled=true}catch(e){rec.textContent='микрофон недоступен';rec.disabled=true}};
+    MR.start();rec.textContent='● идёт запись…';rec.disabled=true}catch(e){rec.textContent='микрофон недоступен';rec.disabled=true}};
 }
 const R={
 clip(s,st){if(s.note)st.append(mk('div','vnote',s.note));const m=mk('div','vmedia'),v=mk('video');v.src=M('v',s.src);v.controls=true;v.playsInline=true;m.append(v);const sub=mk('div','vsub');st.append(m,sub);
-  v.ontimeupdate=()=>{const c=s.cues.find(c=>v.currentTime>=c[0]&&v.currentTime<c[1]);sub.innerHTML='';if(c)sub.append(line(c[2]))};v.onended=pulse;const r=v.play();if(r&&r.catch)r.catch(()=>{})},
+  v.ontimeupdate=()=>{const c=s.cues.find(c=>v.currentTime>=c[0]&&v.currentTime<c[1]);sub.innerHTML='';if(c)sub.append(line(c[2]))};v.onended=pulse;SWXstop(v,s.cues,L);const r=v.play();if(r&&r.catch)r.catch(()=>{})},
 say(s,st){const m=mk('div','vmedia');m.append(img(s.img));if(s.win!=null){const f=fac(s.win);f.classList.add('inset');m.append(f)}if(s.badge)m.append(badge(s.badge));
   const b=mk('div','vpane');b.append(mk('div','vins',s.t));if(s.h)b.append(mk('details','vhint','<summary>Подсказка</summary>'+s.h));st.append(m,b);
   const go=()=>speak(b,s);if(s.q){b.append(line(s.q,'q'));play(s.q,go)}else go()},
@@ -1064,7 +1109,7 @@ locate(s,st){const m=mk('div','vmedia'),f=fac(null);m.append(f);const b=mk('div'
     else{x.classList.add('bad');x.textContent='✗';fb.innerHTML='<div class="vnom">Не это окно. Послушай ещё раз.</div>'}};f.append(x)});play(s.au)},
 chain(s,st){const m=mk('div','vmedia'),f=fac(s.order[0]);m.append(f);const b=mk('div','vpane');b.append(mk('div','vins',s.t));const go=mk('button','vb','▶ Старт');b.append(go);st.append(m,b);
   go.onclick=()=>{go.remove();const msg=mk('div','vmsg');b.append(msg);let j=0;const step=()=>{if(j>=s.order.length){msg.remove();s.ans.forEach(i=>b.append(line(i,'alt')));pulse();return}
-    f.querySelector('.vhl').style.cssText=hl(s.order[j]);msg.textContent=`🎤 Окно ${j+1}/${s.order.length}: говори!`;j++;T.push(setTimeout(step,s.secs*1000))};step()}},
+    f.querySelector('.vhl').style.cssText=hl(s.order[j]);msg.textContent=`🎤 Окно ${j+1}/${s.order.length}: говори!`;j++;const nx=mk('button','vb','Я сказал(а) ▸');nx.onclick=()=>{nx.remove();step()};b.append(nx)};step()}},
 mom(s,st){const top=mk('div','vmomtop'),pi=img('mom_door'),qq=mk('div','vmomq');pi.className='vmomimg';top.append(pi,qq);qq.append(line(2,'q'));const rq=mk('button','vb vg','🎧 Ещё раз');rq.onclick=()=>play(2);qq.append(rq);
   const g=mk('div','vgrid'),pane=mk('div','vpane','<div class="vins">'+s.t+'</div>');
   const ch=i=>{clear();pane.innerHTML='<div class="vins">'+s.t+'</div>';[...g.children].forEach((x,j)=>x.classList.toggle('on',j==i));g.children[i].classList.add('seen');speak(pane,{a:7+i,alt:[13+i],secs:6,na:1,re:()=>ch(i)})};
@@ -1132,10 +1177,8 @@ slide({title:'Итоги урока', section:'Итоги', render(w){
       </div>
       <div class="gbox"><h3>Твои результаты</h3>
         <div class="scorerow"><span>Прописано слов</span><span><b>${wr} из ${WORDS.length}</b></span></div>
-        <div class="scorerow"><span>Пары: китайский ↔ русский</span><span>${sc('m1',8)}</span></div>
         <div class="scorerow"><span>Мемори (ходов)</span><span>${sc('mem')}</span></div>
         <div class="scorerow"><span>Эмодзи-викторина</span><span>${sc('emoji',12)}</span></div>
-        <div class="scorerow"><span>Иероглифы ↔ пиньинь</span><span>${sc('m2',8)}</span></div>
         <div class="scorerow"><span>Понимание</span><span>${sc('q1',7)}</span></div>
         <div class="scorerow"><span>Маркеры «сейчас»</span><span>${sc('tap',5)}</span></div>
         <div class="scorerow"><span>Сборка предложений</span><span>${sc('build',5)}</span></div>
